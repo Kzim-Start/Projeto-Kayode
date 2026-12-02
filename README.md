@@ -1,45 +1,25 @@
-# Projeto Kayode
+# Projeto Kayode - versão simplificada
 
-Aplicativo em **Python (Tkinter + MySQL)** para registrar doações de alimentos, controlar estoque e calcular a produção de marmitas.
+Sistema desktop em Python (Tkinter) e MySQL para doações, estoque, receitas, produção e distribuição de marmitas em Pontes e Lacerda.
 
-## Vídeo de demonstração
-
-[Assistir à demonstração das sete telas](demonstracao.mp4)
-
-## Instalação
-
-**Requisitos:** Python 3.10+ e MySQL Server 8.0.16+ instalado e em execução.
-
-1. Baixe o ZIP do repositório e extraia a pasta.
-2. Abra o **MySQL Workbench**, conecte ao servidor e execute o arquivo `banco.sql`.
-3. Copie `config.exemplo.ini`, renomeie a cópia para `config.ini` e preencha o usuário e a senha do seu MySQL.
-4. Abra o terminal na pasta do projeto e execute:
+## Executar
+1. Execute `banco.sql` no MySQL Workbench (MySQL 8.0.16+).
+2. Copie `config.exemplo.ini` para `config.ini` e informe os dados do MySQL.
+3. No terminal da pasta, execute:
 
 ```bash
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-No Windows, se o comando `python` não funcionar, use `py`.
-
-## Funcionalidades
-
-- **Parceiros:** doadores e locais de entrega
-- **Doações:** cadastro de alimentos e lotes
-- **Recebimento:** conferência e aprovação
-- **Estoque:** saldos e validade
-- **Receitas:** ingredientes e porções
-- **Produção:** cálculo e preparo de marmitas
-- **Distribuição:** registro de entregas
+## Usar
+Sete telas: Parceiros, Doações, Recebimento, Estoque, Receitas, Produção e Distribuição. Digite os IDs das tabelas, pesos inteiros em gramas, validade AAAA-MM-DD (opcional) e ingredientes como `arroz:50,feijão:30`. Consulte [DOCUMENTACAO.md](DOCUMENTACAO.md).
 
 ## Arquivos
+- `app.py`: telas, campos, botões e tabelas.
+- `banco.py`: conexão, consultas, gravações e regras de negócio.
+- `banco.sql`: estrutura MySQL original.
+- `config.exemplo.ini`: modelo da conexão.
+- `requirements.txt`: dependência.
 
-- `app.py` — telas e navegação.
-- `interface.py` — aparência e componentes.
-- `banco.py` — consultas e regras do banco.
-- `banco.sql` — estrutura das tabelas.
-- `config.exemplo.ini` — modelo da conexão (crie `config.ini`).
-- `requirements.txt` — dependência Python.
-- [`DOCUMENTACAO.md`](DOCUMENTACAO.md) — diagrama ER e tutorial de uso.
-
-Projeto acadêmico. O sistema precisa de conexão com o MySQL local para funcionar.
+A versão original permanece na branch `main`.

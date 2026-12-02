@@ -1,129 +1,133 @@
-"""Conexão com o MySQL e operações que precisam ser salvas juntas."""
 from configparser import ConfigParser
 from contextlib import contextmanager
 from pathlib import Path
-
+from datetime import date
 import pymysql
 
 
 @contextmanager
 def transacao():
     config = ConfigParser(interpolation=None)
-    if not config.read(Path(__file__).with_name("config.ini"), encoding="utf-8"):
-        raise ValueError("Copie config.exemplo.ini para config.ini e informe os dados do MySQL.")
-    dados = config["mysql"]
-    conexao = pymysql.connect(host=dados["host"], port=dados.getint("porta"),
-                              user=dados["usuario"], password=dados["senha"],
-                              database=dados["banco"], charset="utf8mb4", connect_timeout=5)
+    if not config.read(Path(__file__).with_name('config.ini'), encoding='utf-8'):
+        raise ValueError('Copie config.exemplo.ini para config.ini e configure o MySQL.')
+    c = config['mysql']
+    db = pymysql.connect(host=c['host'], port=c.getint('porta'), user=c['usuario'], password=c['senha'], database=c['banco'], charset='utf8mb4')
     try:
-        with conexao.cursor() as cursor:
+        with db.cursor() as cursor:
             yield cursor
-        conexao.commit()
+        db.commit()
     except Exception:
-        conexao.rollback()
+        db.rollback()
         raise
     finally:
-        conexao.close()
+        db.close()
 
 
 def consultar(sql, valores=()):
-    with transacao() as cursor:
-        cursor.execute(sql, valores)
-        return cursor.fetchall()
+    with transacao() as c:
+        c.execute(sql, valores)
+        return tuple(d[0] for d in c.description), c.fetchall()
 
 
 def gravar(sql, valores):
-    with transacao() as cursor:
-        cursor.execute(sql, valores)
+    with transacao() as c:
+        c.execute(sql, valores)
+        if c.rowcount != 1:
+            raise ValueError('Registro inexistente ou dados inválidos.')
 
 
-def id_alimento(cursor, nome):
-    # A mesma grafia identifica o alimento nas doações e nas receitas.
-    cursor.execute("""INSERT INTO alimento (nome) VALUES (%s)
-                      ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)""", (nome,))
-    return cursor.lastrowid
+def numero(valor, minimo=1):
+    n = int(valor)
+    if not minimo <= n <= 2147483647:
+        raise ValueError('Quantidade ou ID inválido.')
+    return n
 
 
-def oferecer(doador, alimento, peso, validade, retirada):
-    with transacao() as cursor:
-        codigo = id_alimento(cursor, alimento)
-        cursor.execute("""INSERT INTO lote (doador_id, alimento_id, oferecido_g, validade, retirada)
-                          VALUES (%s, %s, %s, %s, %s)""", (doador, codigo, peso, validade, retirada))
+def parceiro(nome, tipo):
+    if not nome or tipo not in ('Doador', 'Destino'):
+        raise ValueError('Informe o nome e o tipo correto.')
+    gravar('INSERT INTO parceiro (nome,tipo) VALUES (%s,%s)', (nome,tipo))
 
 
-def conferir(lote, peso):
-    with transacao() as cursor:
-        cursor.execute("""SELECT oferecido_g, validade < CURRENT_DATE, situacao
-                          FROM lote WHERE id = %s FOR UPDATE""", (lote,))
-        oferecido, vencido, situacao = cursor.fetchone()
-        if situacao != "Pendente":
-            raise ValueError("Este lote já foi conferido.")
-        if peso > oferecido or (peso > 0 and vencido):
-            raise ValueError("Confira a validade e o peso oferecido antes de receber.")
-        situacao = "Recebido" if peso else "Recusado"
-        cursor.execute("""UPDATE lote SET recebido_g=%s, saldo_g=%s, situacao=%s
-                          WHERE id=%s""", (peso, peso, situacao, lote))
+def alimento(c, nome):
+    if not nome:
+        raise ValueError('Informe o alimento.')
+    c.execute('INSERT INTO alimento (nome) VALUES (%s) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', (nome,))
+    return c.lastrowid
 
 
-def salvar_receita(nome, itens):
+def doar(doador, nome, peso, retirada, validade):
+    dia = date.fromisoformat(validade) if validade else None
+    if not retirada or (dia and dia < date.today()):
+        raise ValueError('Confira a retirada e a validade.')
+    with transacao() as c:
+        item = alimento(c, nome)
+        c.execute("INSERT INTO lote (doador_id,alimento_id,oferecido_g,retirada,validade) SELECT id,%s,%s,%s,%s FROM parceiro WHERE id=%s AND tipo='Doador'", (item,numero(peso),retirada,dia,numero(doador)))
+        if c.rowcount != 1:
+            raise ValueError('Doador inválido.')
+
+
+def receber(lote, peso):
+    peso = numero(peso, 0)
+    situacao = 'Recebido' if peso else 'Recusado'
+    gravar("UPDATE lote SET recebido_g=%s,saldo_g=%s,situacao=%s WHERE id=%s AND situacao='Pendente' AND oferecido_g>=%s AND (%s=0 OR validade IS NULL OR validade>=CURRENT_DATE)", (peso,peso,situacao,numero(lote),peso,peso))
+
+
+def receita(nome, ingredientes):
+    if not nome or not ingredientes:
+        raise ValueError('Preencha a receita e seus ingredientes.')
+    with transacao() as c:
+        c.execute('INSERT INTO receita (nome) VALUES (%s)', (nome,))
+        id_receita = c.lastrowid
+        for item in ingredientes.split(','):
+            nome, gramas = item.split(':')
+            c.execute('INSERT INTO ingrediente VALUES (%s,%s,%s)', (id_receita,alimento(c,nome.strip()),numero(gramas)))
+
+
+def planejar(receita, meta):
+    meta = numero(meta)
+    sql = "SELECT a.nome,i.gramas,COALESCE(SUM(l.saldo_g),0) FROM ingrediente i JOIN alimento a ON a.id=i.alimento_id LEFT JOIN lote l ON l.alimento_id=a.id AND l.situacao='Recebido' AND (l.validade IS NULL OR l.validade>=CURRENT_DATE) WHERE i.receita_id=%s GROUP BY a.id,a.nome,i.gramas"
+    _, itens = consultar(sql, (numero(receita),))
     if not itens:
-        raise ValueError("Adicione pelo menos um ingrediente.")
-    with transacao() as cursor:
-        cursor.execute("INSERT INTO receita (nome) VALUES (%s)", (nome,))
-        receita = cursor.lastrowid
-        for alimento, gramas in itens:
-            codigo = id_alimento(cursor, alimento)
-            cursor.execute("INSERT INTO ingrediente VALUES (%s, %s, %s)", (receita, codigo, gramas))
-
-
-def planejar(receita):
-    linhas = consultar("""
-        SELECT a.nome, i.gramas, COALESCE(SUM(l.saldo_g), 0)
-        FROM ingrediente i JOIN alimento a ON a.id = i.alimento_id
-        LEFT JOIN lote l ON l.alimento_id = a.id AND l.situacao = 'Recebido'
-             AND (l.validade IS NULL OR l.validade >= CURRENT_DATE)
-        WHERE i.receita_id = %s GROUP BY a.id, a.nome, i.gramas ORDER BY a.nome
-    """, (receita,))
-    # Cada ingrediente rende uma quantidade. O menor rendimento limita a receita.
-    rendimentos = [int(saldo) // gramas for nome, gramas, saldo in linhas]
-    return min(rendimentos, default=0), linhas
+        raise ValueError('Receita sem ingredientes ou inexistente.')
+    total = min(int(saldo)//g for _,g,saldo in itens)
+    faltas = [f'{nome}: {max(0,meta*g-int(saldo))} g' for nome,g,saldo in itens]
+    return f'{total} marmitas possíveis. Falta para a meta:\n' + '\n'.join(faltas)
 
 
 def produzir(receita, quantidade):
-    with transacao() as cursor:
-        cursor.execute("""SELECT alimento_id, gramas FROM ingrediente
-                          WHERE receita_id=%s ORDER BY alimento_id""", (receita,))
-        ingredientes = cursor.fetchall()
-        if not ingredientes or quantidade <= 0:
-            raise ValueError("Selecione uma receita e informe uma quantidade positiva.")
-        cursor.execute("""INSERT INTO producao (receita_id, quantidade, dia)
-                          VALUES (%s, %s, CURRENT_DATE)""", (receita, quantidade))
-        producao = cursor.lastrowid
-        for alimento, gramas in ingredientes:
+    receita, quantidade = numero(receita), numero(quantidade)
+    with transacao() as c:
+        c.execute('SELECT alimento_id,gramas FROM ingrediente WHERE receita_id=%s ORDER BY alimento_id', (receita,))
+        itens = c.fetchall()
+        if not itens:
+            raise ValueError('Receita sem ingredientes ou inexistente.')
+        c.execute('INSERT INTO producao (receita_id,quantidade,dia) VALUES (%s,%s,CURRENT_DATE)', (receita,quantidade))
+        producao = c.lastrowid
+        for item, gramas in itens:
             falta = gramas * quantidade
-            # Bloqueia os lotes durante a baixa. Os que vencem primeiro saem primeiro.
-            cursor.execute("""SELECT id, saldo_g FROM lote WHERE alimento_id=%s
-                              AND situacao='Recebido' AND saldo_g > 0
-                              AND (validade IS NULL OR validade >= CURRENT_DATE)
-                              ORDER BY validade IS NULL, validade, id FOR UPDATE""", (alimento,))
-            for lote, saldo in cursor.fetchall():
+            c.execute("SELECT id,saldo_g FROM lote WHERE alimento_id=%s AND situacao='Recebido' AND saldo_g>0 AND (validade IS NULL OR validade>=CURRENT_DATE) ORDER BY validade IS NULL,validade,id FOR UPDATE", (item,))
+            for lote, saldo in c.fetchall():
                 usado = min(falta, saldo)
-                cursor.execute("UPDATE lote SET saldo_g=saldo_g-%s WHERE id=%s", (usado, lote))
-                cursor.execute("INSERT INTO consumo VALUES (%s, %s, %s)", (producao, lote, usado))
+                c.execute('UPDATE lote SET saldo_g=saldo_g-%s WHERE id=%s', (usado,lote))
+                c.execute('INSERT INTO consumo VALUES (%s,%s,%s)', (producao,lote,usado))
                 falta -= usado
                 if falta == 0:
                     break
             if falta:
-                raise ValueError("Estoque insuficiente. Consulte o rendimento disponível.")
+                raise ValueError('Estoque insuficiente.')
 
 
 def entregar(producao, destino, quantidade):
-    with transacao() as cursor:
-        cursor.execute("SELECT quantidade FROM producao WHERE id=%s FOR UPDATE", (producao,))
-        preparado = cursor.fetchone()[0]
-        cursor.execute("SELECT COALESCE(SUM(quantidade),0) FROM entrega WHERE producao_id=%s", (producao,))
-        entregue = cursor.fetchone()[0]
-        if quantidade <= 0 or quantidade > preparado - entregue:
-            raise ValueError("A quantidade deve estar dentro do saldo desta produção.")
-        cursor.execute("""INSERT INTO entrega (producao_id, destino_id, quantidade, dia)
-                          VALUES (%s, %s, %s, CURRENT_DATE)""", (producao, destino, quantidade))
+    producao, destino, quantidade = numero(producao), numero(destino), numero(quantidade)
+    with transacao() as c:
+        c.execute('SELECT quantidade FROM producao WHERE id=%s FOR UPDATE', (producao,))
+        linha = c.fetchone()
+        if not linha:
+            raise ValueError('Produção inexistente.')
+        c.execute('SELECT COALESCE(SUM(quantidade),0) FROM entrega WHERE producao_id=%s', (producao,))
+        if quantidade > linha[0] - c.fetchone()[0]:
+            raise ValueError('Quantidade acima do saldo.')
+        c.execute("INSERT INTO entrega (producao_id,destino_id,quantidade,dia) SELECT %s,id,%s,CURRENT_DATE FROM parceiro WHERE id=%s AND tipo='Destino'", (producao,quantidade,destino))
+        if c.rowcount != 1:
+            raise ValueError('Destino inválido.')
