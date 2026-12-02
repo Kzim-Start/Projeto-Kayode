@@ -1,7 +1,8 @@
 import streamlit as st
 import banco as b
+import pandas as pd
 
-st.set_page_config(page_title='Kayode', layout='wide')
+st.set_page_config(page_title='Kayode | Rede solidária', page_icon='🌱', layout='wide')
 
 telas = {
     'Parceiros': (['Nome', 'Tipo (Doador ou Destino)'], [('Cadastrar', b.parceiro)],
@@ -22,15 +23,48 @@ telas = {
                       "SELECT id, nome FROM parceiro WHERE tipo='Destino'", 'SELECT id, producao_id, destino_id, quantidade FROM entrega'])
 }
 
-nome = st.sidebar.radio('Menu', list(telas))
-st.title('Kayode - ' + nome)
-campos, acoes, consultas = telas[nome]
+icones = {'Parceiros': '🤝', 'Doações': '🥕', 'Recebimento': '📥', 'Estoque': '📦',
+          'Receitas': '📋', 'Produção': '🍲', 'Distribuição': '🚚', 'Banco': '🗃️'}
+descricoes = {
+    'Parceiros': 'Cadastre quem doa alimentos e quem recebe as marmitas.',
+    'Doações': 'Registre alimentos oferecidos e organize a retirada.',
+    'Recebimento': 'Confira o peso recebido ou recuse um lote.',
+    'Estoque': 'Acompanhe os saldos em gramas e a validade dos alimentos.',
+    'Receitas': 'Defina os ingredientes e a porção de cada marmita.',
+    'Produção': 'Calcule o rendimento e registre a produção.',
+    'Distribuição': 'Registre a entrega de marmitas aos destinos.',
+    'Banco': 'Consulte os registros das oito tabelas do MySQL, sem alterá-los.'
+}
+tabelas = ['parceiro', 'alimento', 'lote', 'receita', 'ingrediente', 'producao', 'consumo', 'entrega']
+
+st.sidebar.title('🌱 KAYODE')
+st.sidebar.caption('Rede solidária • Pontes e Lacerda')
+opcoes = list(telas) + ['Banco']
+if 'tela' not in st.session_state:
+    inicial = st.query_params.get('tela', 'Parceiros')
+    st.session_state.tela = inicial if inicial in opcoes else 'Parceiros'
+nome = st.sidebar.radio('Navegação', opcoes, key='tela', format_func=lambda n: icones[n] + '  ' + n)
+if st.query_params.get('tela') != nome:
+    st.query_params['tela'] = nome
+st.sidebar.divider()
+st.sidebar.caption('Alimentos que viram oportunidades.')
+st.caption('KAYODE / REDE DE COMBATE AO DESPERDÍCIO')
+st.title(icones[nome] + ' ' + nome)
+st.write(descricoes[nome])
+st.divider()
+
+if nome == 'Banco':
+    tabela = st.selectbox('Tabela MySQL', tabelas)
+    campos, acoes, consultas = [], [], [f'SELECT * FROM `{tabela}`']
+else:
+    campos, acoes, consultas = telas[nome]
 
 if acoes:
     with st.form(nome):
-        entradas = [st.text_input(campo).strip() for campo in campos]
+        entradas = [st.selectbox(campo, ['Doador', 'Destino']) if campo == 'Tipo (Doador ou Destino)'
+                    else st.text_input(campo).strip() for campo in campos]
         for rotulo, funcao in acoes:
-            if st.form_submit_button(rotulo):
+            if st.form_submit_button(rotulo, type='primary'):
                 try:
                     st.success(funcao(*entradas) or 'Operação realizada!')
                 except Exception as erro:
@@ -39,6 +73,8 @@ if acoes:
 try:
     for sql in consultas:
         colunas, registros = b.consultar(sql)
-        st.dataframe([dict(zip(colunas, linha)) for linha in registros])
+        dados = pd.DataFrame(registros, columns=colunas)
+        st.caption(f'{len(dados)} registro(s)')
+        st.dataframe(dados, hide_index=True, use_container_width=True)
 except Exception as erro:
-    st.error(str(erro))
+    st.error('Não foi possível consultar o MySQL: ' + str(erro))
