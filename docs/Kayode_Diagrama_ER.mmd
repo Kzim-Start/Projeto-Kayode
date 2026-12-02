@@ -1,0 +1,60 @@
+erDiagram
+    direction TB
+    parceiro ||..o{ lote : "doa (doador_id)"
+    alimento ||..o{ lote : "identifica (alimento_id)"
+    receita ||--o{ ingrediente : "contem (receita_id)"
+    alimento ||--o{ ingrediente : "compoe (alimento_id)"
+    receita ||..o{ producao : "gera (receita_id)"
+    producao ||--o{ consumo : "registra (producao_id)"
+    lote ||--o{ consumo : "fornece (lote_id)"
+    producao ||..o{ entrega : "possibilita (producao_id)"
+    parceiro ||..o{ entrega : "recebe (destino_id)"
+
+    parceiro {
+        INT id PK "AUTO_INCREMENT"
+        VARCHAR(100) nome "NOT NULL; UK composta com tipo"
+        ENUM tipo "NOT NULL; Doador ou Destino"
+    }
+    alimento {
+        INT id PK "AUTO_INCREMENT"
+        VARCHAR(100) nome UK "NOT NULL"
+    }
+    lote {
+        INT id PK "AUTO_INCREMENT"
+        INT doador_id FK "NOT NULL; parceiro.id"
+        INT alimento_id FK "NOT NULL; alimento.id"
+        VARCHAR(160) retirada "NOT NULL"
+        DATE validade "NULL permitido"
+        INT oferecido_g "NOT NULL; maior que zero"
+        INT recebido_g "NOT NULL; DEFAULT 0"
+        INT saldo_g "NOT NULL; DEFAULT 0"
+        ENUM situacao "NOT NULL; DEFAULT Pendente"
+    }
+    receita {
+        INT id PK "AUTO_INCREMENT"
+        VARCHAR(100) nome UK "NOT NULL"
+    }
+    ingrediente {
+        INT receita_id PK, FK "NOT NULL; receita.id"
+        INT alimento_id PK, FK "NOT NULL; alimento.id"
+        INT gramas "NOT NULL; maior que zero"
+    }
+    producao {
+        INT id PK "AUTO_INCREMENT"
+        INT receita_id FK "NOT NULL; receita.id"
+        INT quantidade "NOT NULL; maior que zero"
+        DATE dia "NOT NULL"
+    }
+    consumo {
+        INT producao_id PK, FK "NOT NULL; producao.id"
+        INT lote_id PK, FK "NOT NULL; lote.id"
+        INT gramas "NOT NULL; maior que zero"
+    }
+    entrega {
+        INT id PK "AUTO_INCREMENT"
+        INT producao_id FK "NOT NULL; producao.id"
+        INT destino_id FK "NOT NULL; parceiro.id"
+        INT quantidade "NOT NULL; maior que zero"
+        DATE dia "NOT NULL"
+    }
+

@@ -2,76 +2,18 @@
 
 ## Diagrama ER completo
 
-```mermaid
-erDiagram
-    direction TB
-    parceiro ||..o{ lote : "doa (doador_id)"
-    alimento ||..o{ lote : "identifica (alimento_id)"
-    receita ||--o{ ingrediente : "contem (receita_id)"
-    alimento ||--o{ ingrediente : "compoe (alimento_id)"
-    receita ||..o{ producao : "gera (receita_id)"
-    producao ||--o{ consumo : "registra (producao_id)"
-    lote ||--o{ consumo : "fornece (lote_id)"
-    producao ||..o{ entrega : "possibilita (producao_id)"
-    parceiro ||..o{ entrega : "recebe (destino_id)"
+[![Diagrama ER completo do Kayode](docs/Kayode_Diagrama_ER.svg)](docs/Kayode_Diagrama_ER.svg)
 
-    parceiro {
-        INT id PK "AUTO_INCREMENT"
-        VARCHAR(100) nome "NOT NULL; UK composta com tipo"
-        ENUM tipo "NOT NULL; Doador ou Destino"
-    }
-    alimento {
-        INT id PK "AUTO_INCREMENT"
-        VARCHAR(100) nome UK "NOT NULL"
-    }
-    lote {
-        INT id PK "AUTO_INCREMENT"
-        INT doador_id FK "NOT NULL; parceiro.id"
-        INT alimento_id FK "NOT NULL; alimento.id"
-        VARCHAR(160) retirada "NOT NULL"
-        DATE validade "NULL permitido"
-        INT oferecido_g "NOT NULL; maior que zero"
-        INT recebido_g "NOT NULL; DEFAULT 0"
-        INT saldo_g "NOT NULL; DEFAULT 0"
-        ENUM situacao "NOT NULL; DEFAULT Pendente"
-    }
-    receita {
-        INT id PK "AUTO_INCREMENT"
-        VARCHAR(100) nome UK "NOT NULL"
-    }
-    ingrediente {
-        INT receita_id PK, FK "NOT NULL; receita.id"
-        INT alimento_id PK, FK "NOT NULL; alimento.id"
-        INT gramas "NOT NULL; maior que zero"
-    }
-    producao {
-        INT id PK "AUTO_INCREMENT"
-        INT receita_id FK "NOT NULL; receita.id"
-        INT quantidade "NOT NULL; maior que zero"
-        DATE dia "NOT NULL"
-    }
-    consumo {
-        INT producao_id PK, FK "NOT NULL; producao.id"
-        INT lote_id PK, FK "NOT NULL; lote.id"
-        INT gramas "NOT NULL; maior que zero"
-    }
-    entrega {
-        INT id PK "AUTO_INCREMENT"
-        INT producao_id FK "NOT NULL; producao.id"
-        INT destino_id FK "NOT NULL; parceiro.id"
-        INT quantidade "NOT NULL; maior que zero"
-        DATE dia "NOT NULL"
-    }
-```
+[Abrir em tamanho completo](docs/Kayode_Diagrama_ER.svg) · [Baixar PDF](docs/Kayode_Diagrama_ER.pdf) · [Fonte editável em Mermaid](docs/Kayode_Diagrama_ER.mmd)
 
 ### Legenda e cardinalidades
 
 - **PK:** chave primária. Os campos `id` são obrigatórios e usam `AUTO_INCREMENT`.
-- **FK:** chave estrangeira; o comentário do campo indica a tabela e a coluna referenciadas.
+- **FK:** chave estrangeira; o mapa abaixo indica a tabela e a coluna referenciadas.
 - **UK:** restrição de unicidade. Em `parceiro`, a UK é o par **(nome, tipo)**; nenhum desses campos é único isoladamente.
-- **PK, FK:** o campo participa da chave primária composta e também é uma chave estrangeira.
+- **PK/FK:** o campo participa da chave primária composta e também é uma chave estrangeira.
 - **`||`:** exatamente um. **`o{`:** zero ou muitos.
-- Linhas contínuas indicam relações identificadoras: a FK faz parte da PK da tabela filha. Linhas tracejadas indicam as demais relações.
+- Na imagem, as linhas conectam as tabelas e os símbolos nas pontas indicam a cardinalidade. As relações identificadoras podem ser reconhecidas pelos campos **PK/FK** da tabela filha.
 
 O diagrama representa as **8 tabelas, 31 colunas e 9 chaves estrangeiras** de `banco.sql`. As cardinalidades mínimas representam o esquema SQL: cada registro filho tem exatamente um pai por FK, mas o SQL permite um pai sem filhos. Na aplicação, uma receita deve ser cadastrada com ingredientes.
 
