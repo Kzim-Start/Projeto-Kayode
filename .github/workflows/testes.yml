@@ -1,0 +1,36 @@
+name: Teste Kayode
+on: [push, workflow_dispatch]
+jobs:
+  integracao:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: kayode_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pkayode_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - name: Preparar banco de testes
+        run: |
+          docker exec -i ${{ job.services.mysql.id }} mysql -uroot -pkayode_test < banco.sql
+          sed 's/^senha =$/senha = kayode_test/' config.exemplo.ini > config.ini
+      - name: Testar regras e telas
+        env:
+          KAYODE_TEST: '1'
+        run: python test_kayode.py
+      - name: Testar servidor HTTP
+        run: |
+          python -m streamlit run app.py > streamlit.log 2>&1 &
+          curl --retry 15 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:8501/_stcore/health
