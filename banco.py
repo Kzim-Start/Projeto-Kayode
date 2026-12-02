@@ -79,8 +79,8 @@ def receita(nome, ingredientes):
     with transacao() as c:
         c.execute('INSERT INTO receita (nome) VALUES (%s)', (nome,))
         id_receita = c.lastrowid
-        for item in ingredientes.split(','):
-            nome, gramas = item.split(':')
+        itens = ingredientes.items() if isinstance(ingredientes, dict) else (item.split(':') for item in ingredientes.split(','))
+        for nome, gramas in itens:
             c.execute('INSERT INTO ingrediente VALUES (%s,%s,%s)', (id_receita,alimento(c,nome.strip()),numero(gramas)))
 
 
