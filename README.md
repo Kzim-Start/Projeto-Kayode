@@ -15,7 +15,7 @@ python -m streamlit run app.py --server.address 127.0.0.1
 Abra [o sistema](http://localhost:8501) ou [o painel do banco](http://localhost:8501/?tela=Banco) no navegador, após iniciar o aplicativo. O MySQL utiliza a porta 3306 por padrão. O painel HTTP é somente para consulta; não expõe a porta do MySQL nem requer um servidor separado.
 
 ## Telas
-Parceiros, Doações, Recebimento, Estoque, Receitas, Produção e Distribuição e Banco (consulta às oito tabelas). Use os IDs exibidos nas tabelas, pesos inteiros em gramas, validade AAAA-MM-DD (opcional) e ingredientes como `arroz:50,feijão:30`.
+Parceiros, Doações, Recebimento, Estoque, Receitas, Produção e Distribuição e Banco (consulta às oito tabelas). Selecione os registros pelo nome, informe pesos inteiros em gramas e use os detalhes opcionais quando necessário. O recebimento e a distribuição sugerem automaticamente a quantidade integral. Na receita, selecione os ingredientes e informe suas porções.
 
 ## Arquivos
 - `app.py`: interface web e navegação.
