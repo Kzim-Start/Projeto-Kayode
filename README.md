@@ -22,4 +22,4 @@ Sete telas: Parceiros, Doações, Recebimento, Estoque, Receitas, Produção e D
 - `config.exemplo.ini`: modelo da conexão.
 - `requirements.txt`: dependência.
 
-A versão original permanece na branch `main`.
+A versão original permanece na branch `backup-original`.
