@@ -1,43 +1,7 @@
-import tkinter as tk
-from tkinter import ttk, messagebox
+import streamlit as st
 import banco as b
 
-
-def abrir(nome):
-    for filho in pagina.winfo_children():
-        filho.destroy()
-    campos, acoes, consultas = telas[nome]
-    ttk.Label(pagina, text=nome, font=('Arial', 18)).pack(pady=8)
-    entradas = []
-    for campo in campos:
-        ttk.Label(pagina, text=campo).pack()
-        entrada = ttk.Entry(pagina, width=45)
-        entrada.pack(pady=2)
-        entradas.append(entrada)
-
-    def executar(funcao):
-        try:
-            resposta = funcao(*(e.get().strip() for e in entradas))
-            messagebox.showinfo('Kayode', resposta or 'Operação realizada!')
-            abrir(nome)
-        except Exception as erro:
-            messagebox.showerror('Erro', str(erro))
-
-    for rotulo, funcao in acoes:
-        ttk.Button(pagina, text=rotulo, command=lambda f=funcao: executar(f)).pack(pady=3)
-    try:
-        for sql in consultas:
-            colunas, registros = b.consultar(sql)
-            grade = ttk.Treeview(pagina, columns=colunas, show='headings', height=5)
-            for coluna in colunas:
-                grade.heading(coluna, text=coluna)
-                grade.column(coluna, width=105)
-            for registro in registros:
-                grade.insert('', 'end', values=registro)
-            grade.pack(fill='x', pady=5)
-    except Exception as erro:
-        messagebox.showerror('Banco de dados', str(erro))
-
+st.set_page_config(page_title='Kayode', layout='wide')
 
 telas = {
     'Parceiros': (['Nome', 'Tipo (Doador ou Destino)'], [('Cadastrar', b.parceiro)],
@@ -58,14 +22,23 @@ telas = {
                       "SELECT id, nome FROM parceiro WHERE tipo='Destino'", 'SELECT id, producao_id, destino_id, quantidade FROM entrega'])
 }
 
-janela = tk.Tk()
-janela.title('Kayode - Pontes e Lacerda')
-janela.geometry('1000x750')
-menu = ttk.Frame(janela)
-menu.pack(pady=5)
-pagina = ttk.Frame(janela, padding=12)
-pagina.pack(fill='both', expand=True)
-for nome in telas:
-    ttk.Button(menu, text=nome, command=lambda n=nome: abrir(n)).pack(side='left')
-abrir('Parceiros')
-janela.mainloop()
+nome = st.sidebar.radio('Menu', list(telas))
+st.title('Kayode - ' + nome)
+campos, acoes, consultas = telas[nome]
+
+if acoes:
+    with st.form(nome):
+        entradas = [st.text_input(campo).strip() for campo in campos]
+        for rotulo, funcao in acoes:
+            if st.form_submit_button(rotulo):
+                try:
+                    st.success(funcao(*entradas) or 'Operação realizada!')
+                except Exception as erro:
+                    st.error(str(erro))
+
+try:
+    for sql in consultas:
+        colunas, registros = b.consultar(sql)
+        st.dataframe([dict(zip(colunas, linha)) for linha in registros])
+except Exception as erro:
+    st.error(str(erro))

@@ -1,4 +1,4 @@
-# Documentação - versão simplificada
+# Documentação - Kayode Web
 
 ## Diagrama ER
 
@@ -18,6 +18,8 @@ erDiagram
 As colunas, chaves primárias e estrangeiras estão em `banco.sql` (esquema original).
 
 ## Tutorial
+Antes de usar, execute o banco.sql no MySQL, configure o config.ini e instale as dependências. Inicie com `python -m streamlit run app.py --server.address 127.0.0.1`, abra http://localhost:8501 e escolha a tela pelo menu lateral.
+
 1. Parceiros: cadastre Horta do Vale, tipo `Doador`, e Cozinha do Bairro, tipo `Destino`.
 2. Doações: use o ID do doador na tabela. Cadastre arroz (5000 g), feijão (3000 g) e abóbora (4000 g). Informe retirada e validade futura em AAAA-MM-DD, ou deixe vazia se não houver rótulo.
 3. Recebimento: informe o ID de cada lote e o peso recebido. Use 0 para recusar.
