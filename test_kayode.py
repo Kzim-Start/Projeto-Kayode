@@ -50,3 +50,44 @@ for tabela in ['parceiro', 'alimento', 'lote', 'receita', 'ingrediente', 'produc
     at.selectbox[0].set_value(tabela).run()
     assert not at.exception and not at.error and at.dataframe, tabela
 print('Fluxo MySQL, rollback, distribuição, oito telas e oito tabelas: OK')
+
+# Fluxo pela interface, sem digitar IDs.
+def tela(nome):
+    at.radio[0].set_value(nome).run()
+    assert not at.exception and not at.error, nome
+
+def clicar(rotulo):
+    next(botao for botao in at.button if botao.label == rotulo).click().run()
+    assert not at.exception and not at.error, rotulo
+
+tela('Doações')
+at.selectbox[0].set_value(doador)
+novo = 'Feijão ' + sufixo
+at.text_input[0].set_value(novo)
+at.number_input[0].set_value(500)
+clicar('Registrar')
+id_novo = consultar_id('alimento', novo)
+lote_novo = b.consultar('SELECT id FROM lote WHERE alimento_id=%s', (id_novo,))[1][0][0]
+tela('Recebimento')
+at.selectbox[0].set_value(next(o for o in at.selectbox[0].options if novo in o))
+clicar('Confirmar recebimento')
+assert b.consultar('SELECT saldo_g FROM lote WHERE id=%s', (lote_novo,))[1][0][0] == 500
+tela('Receitas')
+nova_receita = 'Receita UI ' + sufixo
+at.text_input[0].set_value(nova_receita)
+at.multiselect[0].set_value([novo]).run()
+at.number_input[0].set_value(50)
+clicar('Salvar receita')
+tela('Produção')
+at.selectbox[0].set_value(nova_receita)
+at.number_input[0].set_value(5)
+clicar('Produzir')
+id_nova_receita = consultar_id('receita', nova_receita)
+id_nova_producao = b.consultar('SELECT id FROM producao WHERE receita_id=%s', (id_nova_receita,))[1][0][0]
+tela('Distribuição')
+at.selectbox[0].set_value(next(o for o in at.selectbox[0].options if nova_receita in o)).run()
+at.selectbox[1].set_value(destino).run()
+assert at.number_input[0].value == 5
+clicar('Entregar')
+assert b.consultar('SELECT SUM(quantidade) FROM entrega WHERE producao_id=%s', (id_nova_producao,))[1][0][0] == 5
+print('Fluxo simplificado pela interface: OK')
