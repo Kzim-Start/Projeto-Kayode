@@ -1,17 +1,33 @@
-from configparser import ConfigParser
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 from datetime import date
+import os
 import pymysql
+
+PASTA = Path(__file__).resolve().parent
+
+@lru_cache(maxsize=1)
+def preparar():
+    # O modo externo é opcional; o padrão é um MySQL privado automático.
+    if os.getenv('MYSQL_HOST'):
+        cfg = dict(host=os.environ['MYSQL_HOST'], port=int(os.getenv('MYSQL_PORT', '3306')),
+                   user=os.getenv('MYSQL_USER', 'root'), password=os.getenv('MYSQL_PASSWORD', ''),
+                   charset='utf8mb4', connect_timeout=5)
+    else:
+        from mysql_local import iniciar_mysql
+        cfg = iniciar_mysql()
+    with pymysql.connect(**cfg) as db, db.cursor() as cursor:
+        for comando in (PASTA / 'banco.sql').read_text(encoding='utf-8').split(';'):
+            if comando.strip():
+                cursor.execute(comando)
+        db.commit()
+    return dict(cfg, database='kayode')
 
 
 @contextmanager
 def transacao():
-    config = ConfigParser(interpolation=None)
-    if not config.read(Path(__file__).with_name('config.ini'), encoding='utf-8'):
-        raise ValueError('Copie config.exemplo.ini para config.ini e configure o MySQL.')
-    c = config['mysql']
-    db = pymysql.connect(host=c['host'], port=c.getint('porta'), user=c['usuario'], password=c['senha'], database=c['banco'], charset='utf8mb4')
+    db = pymysql.connect(**preparar())
     try:
         with db.cursor() as cursor:
             yield cursor
