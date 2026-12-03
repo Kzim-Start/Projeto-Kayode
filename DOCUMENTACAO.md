@@ -56,7 +56,7 @@ Em `banco.py`, o doador precisa ter tipo `Doador`, e o destinatário, tipo `Dest
 Essas validações da aplicação não são todas garantidas por FKs ou CHECKs do SQL.
 
 ## Tutorial
-Antes de usar, execute o banco.sql no MySQL, configure o config.ini e instale as dependências. Inicie com `python -m streamlit run app.py --server.address 127.0.0.1`, abra http://localhost:8501 e escolha a tela pelo menu lateral.
+No Windows 64 bits, com Python instalado, dê dois cliques em `INICIAR.bat`. O script instala as bibliotecas, baixa o MySQL oficial se necessário, cria o banco e abre http://localhost:8501 automaticamente. A primeira execução exige internet e o Visual C++ Redistributable. Não é necessário criar config.ini nem executar SQL manualmente. Escolha a tela pelo menu lateral.
 
 1. Parceiros: cadastre Horta do Vale como Doador e Cozinha do Bairro como Destino.
 2. Doações: selecione Horta do Vale, informe o alimento e a quantidade. Cadastre arroz (5000 g), feijão (3000 g) e abóbora (4000 g). Retirada e validade estão nos detalhes opcionais; informe a validade quando conhecida.
